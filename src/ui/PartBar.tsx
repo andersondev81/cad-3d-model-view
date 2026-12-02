@@ -30,6 +30,8 @@ export default function PartBar({ part }: { part: string }) {
           </button>
         ))}
       </div>
+
+
       <span className="part-divider" aria-hidden />
       <button
         className={sizeShown ? "active" : undefined}

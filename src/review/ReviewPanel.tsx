@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { reviewBackend, type Review, type ReviewBackend, type ReviewStatus } from "./reviewApi.ts"
+import { useDragWindow } from "../ui/useDragWindow.ts"
 
 type Props = {
   model: string
@@ -7,6 +8,8 @@ type Props = {
   label: string
   onClose: () => void
   backend?: ReviewBackend
+
+  embedded?: boolean
 }
 
 type SendState =
@@ -20,12 +23,21 @@ const STATUS_TEXT: Record<ReviewStatus, string> = {
   changes: "Changes requested",
 }
 
-export default function ReviewPanel({ model, part, label, onClose, backend = reviewBackend }: Props) {
+export default function ReviewPanel({
+  model,
+  part,
+  label,
+  onClose,
+  backend = reviewBackend,
+  embedded = false,
+}: Props) {
+  const drag = useDragWindow()
   const [reviews, setReviews] = useState<Review[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [status, setStatus] = useState<ReviewStatus>("approved")
   const [note, setNote] = useState("")
   const [send, setSend] = useState<SendState>({ kind: "idle" })
+  const [open, setOpen] = useState(true)
 
   useEffect(() => {
     let live = true
@@ -67,16 +79,56 @@ export default function ReviewPanel({ model, part, label, onClose, backend = rev
   }
 
   return (
-    <section className="review" aria-label={`Review: ${label}`}>
-      <header className="review-head">
-        <div>
+    <section
+      ref={embedded ? undefined : drag.ref}
+      className={[
+        "review",
+        embedded && "embedded",
+        !embedded && !open && "minimised",
+        !embedded && drag.detached && "detached",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={embedded ? undefined : drag.style}
+      aria-label={`Review: ${label}`}
+    >
+      {embedded ? (
+        <header className="review-head">
           <span className="review-kicker">Part review</span>
-          <h3 className="review-part">{label}</h3>
-        </div>
-        <button className="review-close" title="Close (Esc)" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </header>
+          <button className="review-close" title="Close" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </header>
+      ) : (
+        <header className="info-bar review-bar" title="Drag to move · double-click to dock" {...drag.handlers}>
+          <span className="info-title">Part review</span>
+          <div className="lights">
+            <button
+              className="light green"
+              title="Open"
+              aria-label="Open"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setOpen(true)}
+            />
+            <button
+              className="light amber"
+              title="Minimise"
+              aria-label="Minimise"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setOpen(false)}
+            />
+            <button
+              className="light red"
+              title="Close (Esc)"
+              aria-label="Close"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onClose}
+            />
+          </div>
+        </header>
+      )}
+
+      <h3 className="review-part">{label}</h3>
 
       {latest && (
         <p className={`review-latest ${latest.status}`}>

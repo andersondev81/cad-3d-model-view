@@ -2,11 +2,14 @@ import { create } from "zustand"
 
 export type Finish = "standard" | "matte" | "gloss"
 export type FocusStyle = "xray" | "neutral" | "hide"
-export type Backdrop = "dark" | "studio"
+export type Backdrop = "dark" | "studio" | "blueprint"
+
 export type LayerState = { visible: boolean; locked: boolean; label?: string }
 
 export const DEFAULT_LAYER: LayerState = { visible: true, locked: false }
 export const NO_TINT = "#ffffff"
+
+export const DEFAULT_WIRE_COLOR = "#8fa6c4"
 
 type ViewerState = {
   selected: string | null
@@ -19,6 +22,10 @@ type ViewerState = {
   tints: Record<string, string>
   backdrop: Backdrop
   sizeShown: boolean
+
+  wireframe: boolean
+  wireColor: string
+
   select: (name: string | null) => void
   hover: (name: string | null) => void
   setSolo: (name: string | null) => void
@@ -29,6 +36,8 @@ type ViewerState = {
   setTint: (name: string, hex: string) => void
   setBackdrop: (backdrop: Backdrop) => void
   toggleSize: () => void
+  toggleWireframe: () => void
+  setWireColor: (hex: string) => void
 }
 
 export const useViewer = create<ViewerState>((set, get) => ({
@@ -42,6 +51,8 @@ export const useViewer = create<ViewerState>((set, get) => ({
   tints: {},
   backdrop: "dark",
   sizeShown: false,
+  wireframe: false,
+  wireColor: DEFAULT_WIRE_COLOR,
   select: (name) => set((s) => ({ selected: name, solo: s.solo && s.solo !== name ? null : s.solo })),
   hover: (name) => set({ hovered: name }),
   setSolo: (name) => set({ solo: name }),
@@ -60,6 +71,8 @@ export const useViewer = create<ViewerState>((set, get) => ({
   setTint: (name, hex) => set((s) => ({ tints: { ...s.tints, [name]: hex } })),
   setBackdrop: (backdrop) => set({ backdrop }),
   toggleSize: () => set((s) => ({ sizeShown: !s.sizeShown })),
+  toggleWireframe: () => set((s) => ({ wireframe: !s.wireframe })),
+  setWireColor: (hex) => set({ wireColor: hex }),
 }))
 
 export const layerOf = (layers: Record<string, LayerState>, name: string) => layers[name] ?? DEFAULT_LAYER

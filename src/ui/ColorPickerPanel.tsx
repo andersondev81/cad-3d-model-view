@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { HexColorInput, HexColorPicker } from "react-colorful"
 
 type Props = {
@@ -32,6 +33,19 @@ export default function ColorPickerPanel({ title, color, x, y, onChange, onClose
     const rect = panel.current?.getBoundingClientRect()
     setPos(clamp(x, y, rect?.width ?? 0, rect?.height ?? 0))
   }, [x, y])
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (target && panel.current?.contains(target)) return
+      onClose()
+    }
+    const armed = window.setTimeout(() => document.addEventListener("pointerdown", onPointerDown), 0)
+    return () => {
+      window.clearTimeout(armed)
+      document.removeEventListener("pointerdown", onPointerDown)
+    }
+  }, [onClose])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +85,7 @@ export default function ColorPickerPanel({ title, color, x, y, onChange, onClose
     e.currentTarget.releasePointerCapture(e.pointerId)
   }
 
-  return (
+  return createPortal(
     <div ref={panel} className="picker-panel" style={{ left: pos.x, top: pos.y }} role="dialog" aria-label={title}>
       <div
         className={dragging ? "picker-handle grabbing" : "picker-handle"}
@@ -92,9 +106,9 @@ export default function ColorPickerPanel({ title, color, x, y, onChange, onClose
       </div>
       <div className="picker-head">
         <span className="picker-title">{title}</span>
-        <button className="picker-close" onClick={onClose} aria-label="Close">
-          ×
-        </button>
+        <div className="lights">
+          <button className="light red" title="Close" aria-label="Close" onClick={onClose} />
+        </div>
       </div>
       <HexColorPicker color={color} onChange={onChange} />
       <div className="picker-foot">
@@ -102,6 +116,7 @@ export default function ColorPickerPanel({ title, color, x, y, onChange, onClose
         <HexColorInput className="picker-hex" color={color} onChange={onChange} prefixed />
       </div>
       {children}
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -138,3 +138,14 @@ export const XRAY_LINE_MATERIAL = new LineBasicMaterial({
   opacity: 0.45,
   depthWrite: false,
 })
+
+export const WIREFRAME_MATERIAL = new MeshBasicMaterial({
+  color: "#8fa6c4",
+  wireframe: true,
+  transparent: true,
+  opacity: 0.55,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+})

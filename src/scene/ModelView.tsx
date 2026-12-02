@@ -11,12 +11,20 @@ import {
   unclipPass,
   useCutting,
 } from "../cut/sectionCut.tsx"
-import { NEUTRAL_MATERIAL, XRAY_LINE_MATERIAL, XRAY_SHELL_MATERIAL, materialInFinish, tinted } from "./materials.ts"
+import {
+  NEUTRAL_MATERIAL,
+  WIREFRAME_MATERIAL,
+  XRAY_LINE_MATERIAL,
+  XRAY_SHELL_MATERIAL,
+  materialInFinish,
+  tinted,
+} from "./materials.ts"
 import { edgesOf } from "./edges.ts"
 import type { LoadedModel } from "./loadModel.ts"
 
-const DOUBLE_TAP_MS = 350
-const TAP_SLOP = 8
+const DOUBLE_TAP_MS = 420
+const TAP_SLOP = 10
+const TAP_NEAR = 34
 
 type Props = {
   model: LoadedModel
@@ -35,8 +43,14 @@ export default function ModelView({ model, cutPart, onFocusPart, register }: Pro
   const focusStyle = useViewer((s) => s.focusStyle)
   const select = useViewer((s) => s.select)
   const hover = useViewer((s) => s.hover)
+  const wireframe = useViewer((s) => s.wireframe)
+  const wireColor = useViewer((s) => s.wireColor)
   const cutting = useCutting()
-  const lastTap = useRef<{ name: string; at: number } | null>(null)
+
+  WIREFRAME_MATERIAL.color.set(wireColor)
+  const lastTap = useRef<{ name: string; at: number; x: number; y: number } | null>(null)
+  const armed = useRef<{ name: string; x: number; y: number } | null>(null)
+  const focusedAt = useRef(0)
 
   const focusOn = Boolean(solo) || focusAll
   const focusPart = solo ?? (focusAll ? selected : null)
@@ -50,17 +64,34 @@ export default function ModelView({ model, cutPart, onFocusPart, register }: Pro
         const cut = !cutPart || part.name === cutPart
         const visible = layer.visible && !isolatedAway
 
+        const onTapDown = (event: ThreeEvent<PointerEvent>) => {
+          if (!visible || layer.locked) return
+          const now = performance.now()
+          const last = lastTap.current
+          const near = last !== null && Math.hypot(event.clientX - last.x, event.clientY - last.y) < TAP_NEAR
+          if (last && near && last.name === part.name && now - last.at < DOUBLE_TAP_MS) {
+            lastTap.current = null
+            armed.current = { name: part.name, x: event.clientX, y: event.clientY }
+            return
+          }
+          armed.current = null
+          lastTap.current = { name: part.name, at: now, x: event.clientX, y: event.clientY }
+        }
+
+        const onTapUp = (event: ThreeEvent<PointerEvent>) => {
+          const arm = armed.current
+          armed.current = null
+          if (!arm || arm.name !== part.name) return
+          if (Math.hypot(event.clientX - arm.x, event.clientY - arm.y) > TAP_NEAR) return
+          focusedAt.current = performance.now()
+          event.stopPropagation()
+          onFocusPart(part.name)
+        }
+
         const onClick = (event: ThreeEvent<MouseEvent>) => {
           if (!visible || event.delta > TAP_SLOP) return
           event.stopPropagation()
-          const now = performance.now()
-          const last = lastTap.current
-          if (!layer.locked && last && last.name === part.name && now - last.at < DOUBLE_TAP_MS) {
-            lastTap.current = null
-            onFocusPart(part.name)
-            return
-          }
-          lastTap.current = { name: part.name, at: now }
+          if (performance.now() - focusedAt.current < DOUBLE_TAP_MS) return
           select(layer.locked ? null : part.name)
         }
 
@@ -77,6 +108,8 @@ export default function ModelView({ model, cutPart, onFocusPart, register }: Pro
             onPointerOut={() => {
               if (useViewer.getState().hovered === part.name) hover(null)
             }}
+            onPointerDown={onTapDown}
+            onPointerUp={onTapUp}
             onClick={onClick}
           >
             {part.meshes.map((m, i) => {
@@ -96,6 +129,19 @@ export default function ModelView({ model, cutPart, onFocusPart, register }: Pro
                     onBeforeRender={clipPass}
                     onAfterRender={unclipPass}
                   />
+                  {wireframe && !dimmed && (
+                    <mesh
+                      geometry={m.geometry}
+                      material={cut ? clippedMaterial(WIREFRAME_MATERIAL) : WIREFRAME_MATERIAL}
+                      matrixAutoUpdate={false}
+                      matrix={m.matrix}
+                      raycast={() => null}
+                      renderOrder={3}
+                      userData={{ noAO: true }}
+                      onBeforeRender={clipPass}
+                      onAfterRender={unclipPass}
+                    />
+                  )}
                   {dimmed === "xray" && (
                     <lineSegments
                       geometry={edgesOf(m.geometry)}

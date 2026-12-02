@@ -79,7 +79,7 @@ export default function SizeGuides({ box, mmPerUnit }: { box: Box3; mmPerUnit: n
           zIndexRange={[20, 0]}
           style={{ pointerEvents: "none" }}
         >
-
+          <span className="size-label">{label.text}</span>
         </Html>
       ))}
     </group>

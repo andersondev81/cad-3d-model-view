@@ -5,12 +5,14 @@ type Props = {
   open: boolean
   onToggle: () => void
   info?: React.ReactNode
+
+  tourId?: string
   children: React.ReactNode
 }
 
-export default function Group({ title, open, onToggle, info, children }: Props) {
+export default function Group({ title, open, onToggle, info, tourId, children }: Props) {
   return (
-    <section className={open ? "group open" : "group"}>
+    <section className={open ? "group open" : "group"} data-tour={tourId}>
       <div
         className="group-head"
         role="button"
